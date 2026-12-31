@@ -1,6 +1,6 @@
 # Sezzle calculator
 
-This repository contains the implementation proposal for the Sezzle take-home assignment. The proposed app is a responsive calculator backed by two Go microservices.
+This calculator supports addition, subtraction, multiplication, and division. A React page calls a public Go API, which forwards each calculation to a separate Go service.
 
 ## Scope and stack
 
@@ -8,7 +8,7 @@ This repository contains the implementation proposal for the Sezzle take-home as
 - Go with `net/http` and `encoding/json` for addition, subtraction, multiplication, and division.
 - Go `testing` and `httptest` for backend tests. Vitest, React Testing Library, and V8 coverage for the frontend.
 
-Calculations are stateless and require no persistence. The four required operations come first. Exponentiation, square root, percentage, and Docker are optional and outside the planned time budget.
+Calculations are stateless. The app implements the four operations required by the assessment.
 
 ## Architecture
 
@@ -22,6 +22,7 @@ backend/
     handler.go
     handler_test.go
     calculator_client.go
+  internal/calcwire/json.go
   internal/calculator/
     calculate.go
     calculate_test.go
@@ -46,7 +47,7 @@ The form uses visible labels, supports keyboard submission, announces the result
 
 ## Architecture decision
 
-The assessment requires a microservices backend, so the proposal uses two services with distinct responsibilities. The API handles the browser contract and the calculator handles arithmetic.
+The assessment requires a microservices backend. The API handles the browser contract and the calculator handles arithmetic.
 
 A single Go service would be sufficient for this project. The calculator has four stateless operations and no data to persist. Splitting it into two services adds a network request, a second process to run, and failure cases to test. Two services satisfy the assessment while keeping the split small.
 
@@ -69,7 +70,7 @@ Errors from the route use the shape `{"error":{"code":"division_by_zero","messag
 | Status | Response code | When it applies |
 | --- | --- | --- |
 | 200 | | Calculation succeeded |
-| 400 | `invalid_request` | Malformed JSON, extra JSON values, unknown fields, missing or null required fields, or incorrectly typed fields and out-of-range operands |
+| 400 | `invalid_request` | Malformed JSON, extra JSON values, unknown or repeated fields, missing or null required fields, incorrectly typed fields, out-of-range operands, or a body over 4 KiB |
 | 405 | `method_not_allowed` | The route received a non-POST method. Include `Allow: POST` |
 | 415 | `unsupported_media_type` | The request did not use JSON |
 | 422 | `unsupported_operation` | The request supplied an unknown operation |
@@ -80,9 +81,9 @@ Errors from the route use the shape `{"error":{"code":"division_by_zero","messag
 
 The JSON decoder must distinguish missing or null operands from zero. The calculator uses Go `float64` and JavaScript numbers, so results have ordinary floating-point precision. This is a general-purpose calculator with no fixed rounding rule.
 
-## Planned local setup
+## Run locally
 
-These commands describe the intended workflow once the app is implemented. The delivery README will record the Go and Node versions used for verification. The frontend will commit its npm lockfile.
+Use Go 1.26 or later and Node.js 24. Run the following commands in separate terminals from the repository root.
 
 ```sh
 # Terminal 1
@@ -103,7 +104,9 @@ npm ci
 npm run dev
 ```
 
-Open the Vite URL shown in the terminal. The public API will listen on port `8080`. The calculator service will listen on `127.0.0.1:8081` for local development.
+Open the Vite URL shown in the terminal. The public API listens on port `8080` by default. The calculator listens on `127.0.0.1:8081` by default.
+
+Set `API_ADDR` or `CALCULATOR_ADDR` to change a service's listen address. Set `CALCULATOR_SERVICE_URL` to the calculator's base URL if you move it. Vite proxies `/api` to `http://127.0.0.1:8080` by default. Set `VITE_API_TARGET` to use a different public API address in development. To serve the production build, serve `frontend/dist` and route `/api` to the public Go API on the same origin.
 
 ## Verification and coverage
 
@@ -118,7 +121,7 @@ Open the Vite URL shown in the terminal. The public API will listen on port `808
 
 ```sh
 # From backend/
-go test ./... -coverprofile=coverage.out
+go test ./... -coverpkg=./... -coverprofile=coverage.out
 go tool cover -func=coverage.out
 go tool cover -html=coverage.out -o coverage.html
 ```
@@ -129,7 +132,11 @@ npm run test -- --coverage
 npm run build
 ```
 
-Configure the frontend test script as `vitest run` and enable text and HTML coverage reporters. Record measured coverage for both layers in the delivery README and include the reports with the submission. [Vitest coverage](https://vitest.dev/guide/coverage)
+Run the backend smoke check from the repository root with `bash scripts/smoke-backend.sh`. It uses `curl` and `jq`, builds and starts both services, then checks a successful calculation and a division-by-zero error through the public API. Set `SMOKE_API_PORT` or `SMOKE_CALCULATOR_PORT` if ports `18080` or `18081` are in use.
+
+Local verification used Go 1.27.5 and Node.js 24.24.0. The Go tests covered 84.7% of backend statements, including the two command packages in the total. The frontend tests covered 100% of calculator feature lines and 96.29% of branches.
+
+[GitHub Actions](.github/workflows/ci.yml) runs on pull requests and pushes to `main`. The Go job checks formatting, runs the tests, and runs the smoke check. The frontend job installs the locked dependencies, runs the tests, and builds the app. Download the `go-coverage` and `frontend-coverage` artifacts from a successful workflow run for the full reports.
 
 ## Codex and Claude Code
 
@@ -137,11 +144,4 @@ Start `codex` or `claude` from the repository root. Both use the project instruc
 
 Use `$worktree-task <description>` in Codex or `/worktree-task <description>` in Claude Code to carry a task through implementation, verification, commit, and the chosen landing path. The [shared workflow](.claude/skills/worktree-task/SKILL.md) keeps task changes in `.worktrees/` and cleans up after landing. Worktrees require an initial commit on `main`. Pull requests also require a remote and authenticated GitHub access.
 
-## Implementation and delivery
-
-1. Implement and test the two Go services and their HTTP connection. Budget 60 minutes.
-2. Build the React form, wire it to the API, and add mobile styling. Budget 55 minutes.
-3. Add frontend tests, generate coverage, and smoke-test both services with the frontend. Budget 45 minutes.
-4. Verify the setup instructions from a fresh clone and finalize the coverage and prompt records. Budget 20 minutes.
-
-The final submission includes both source trees, tests, coverage, and setup and API instructions. Keep the [AI prompt log](PROMPTS.md) current. Push the finished repo to a Git host and share an accessible link with Sezzle within the requested five-business-day window.
+The [AI prompt log](PROMPTS.md) records the prompts used to design and implement the calculator.
