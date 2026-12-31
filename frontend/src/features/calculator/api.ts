@@ -3,15 +3,19 @@ export const operations = [
   { value: "subtract", label: "− Subtract" },
   { value: "multiply", label: "× Multiply" },
   { value: "divide", label: "÷ Divide" },
+  { value: "power", label: "^ Power" },
+  { value: "sqrt", label: "√ Square root" },
+  { value: "percentage", label: "% Percentage" },
 ] as const;
 
 export type Operation = (typeof operations)[number]["value"];
 
 type Calculation = {
-  operation: Operation;
   a: number;
-  b: number;
-};
+} & (
+  | { operation: "sqrt"; b?: never }
+  | { operation: Exclude<Operation, "sqrt">; b: number }
+);
 
 type CalculationResult =
   | { ok: true; result: number }
@@ -24,6 +28,11 @@ const errorMessages = new Map([
   ["unsupported_operation", "Choose a supported operation."],
   ["calculator_timeout", "The calculation timed out. Try again."],
 ]);
+
+const domainErrorMessages: Partial<Record<Operation, string>> = {
+  sqrt: "Enter a nonnegative number for square root.",
+  power: "Use an integer exponent for a negative base, or a nonnegative exponent for zero.",
+};
 
 export async function calculate(input: Calculation): Promise<CalculationResult> {
   try {
@@ -52,10 +61,10 @@ export async function calculate(input: Calculation): Promise<CalculationResult> 
           "code" in error &&
           typeof error.code === "string"
         ) {
-          return {
-            ok: false,
-            message: errorMessages.get(error.code) ?? fallbackMessage,
-          };
+          const message = error.code === "invalid_operation_domain"
+            ? domainErrorMessages[input.operation]
+            : errorMessages.get(error.code);
+          return { ok: false, message: message ?? fallbackMessage };
         }
       }
     }

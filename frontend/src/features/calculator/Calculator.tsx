@@ -10,6 +10,12 @@ type RequestState =
 
 const decimal = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i;
 
+const operandLabels: Partial<Record<Operation, { first: string; second?: string }>> = {
+  power: { first: "Base", second: "Exponent" },
+  sqrt: { first: "Number" },
+  percentage: { first: "Percent", second: "Amount" },
+};
+
 function parseOperand(input: string): number {
   const trimmed = input.trim();
   return decimal.test(trimmed) ? Number(trimmed) : Number.NaN;
@@ -25,6 +31,9 @@ export function Calculator() {
 
   const pending = request.status === "pending";
   const invalidField = request.status === "error" ? request.field : undefined;
+  const unary = operation === "sqrt";
+  const firstLabel = operandLabels[operation]?.first ?? "First number";
+  const secondLabel = operandLabels[operation]?.second ?? "Second number";
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -34,7 +43,7 @@ export function Calculator() {
     }
 
     const a = parseOperand(first);
-    const b = parseOperand(second);
+    const b = unary ? 0 : parseOperand(second);
     const invalid = !Number.isFinite(a)
       ? "first"
       : !Number.isFinite(b)
@@ -42,10 +51,11 @@ export function Calculator() {
         : undefined;
 
     if (invalid) {
+      const label = invalid === "first" ? firstLabel : secondLabel;
       setRequest({
         status: "error",
         field: invalid,
-        message: `Enter a valid ${invalid} number.`,
+        message: `Enter a valid ${label.toLowerCase()}.`,
       });
       const input = invalid === "first" ? firstInput : secondInput;
       input.current?.focus();
@@ -53,7 +63,7 @@ export function Calculator() {
     }
 
     setRequest({ status: "pending" });
-    const outcome = await calculate({ operation, a, b });
+    const outcome = await calculate(unary ? { operation, a } : { operation, a, b });
     setRequest(
       outcome.ok
         ? { status: "success", result: outcome.result }
@@ -69,9 +79,9 @@ export function Calculator() {
       </header>
 
       <form onSubmit={submit} aria-labelledby="calculator-heading">
-        <div className="calculator-fields">
+        <div className="calculator-fields" data-arity={unary ? "one" : "two"}>
           <div className="calculator-field">
-            <label htmlFor="first-number">First number</label>
+            <label htmlFor="first-number">{firstLabel}</label>
             <input
               id="first-number"
               ref={firstInput}
@@ -91,10 +101,12 @@ export function Calculator() {
               id="operation"
               value={operation}
               disabled={pending}
+              aria-describedby={operation === "percentage" ? "percentage-help" : undefined}
               onChange={(event) => {
                 const option = operations.find(({ value }) => value === event.target.value);
                 if (option) {
                   setOperation(option.value);
+                  setRequest({ status: "idle" });
                 }
               }}
             >
@@ -104,21 +116,26 @@ export function Calculator() {
             </select>
           </div>
 
-          <div className="calculator-field">
-            <label htmlFor="second-number">Second number</label>
-            <input
-              id="second-number"
-              ref={secondInput}
-              inputMode="decimal"
-              autoComplete="off"
-              value={second}
-              readOnly={pending}
-              aria-invalid={invalidField === "second"}
-              aria-describedby={invalidField === "second" ? "calculation-feedback" : undefined}
-              onChange={(event) => setSecond(event.target.value)}
-            />
-          </div>
+          {!unary && (
+            <div className="calculator-field">
+              <label htmlFor="second-number">{secondLabel}</label>
+              <input
+                id="second-number"
+                ref={secondInput}
+                inputMode="decimal"
+                autoComplete="off"
+                value={second}
+                readOnly={pending}
+                aria-invalid={invalidField === "second"}
+                aria-describedby={invalidField === "second" ? "calculation-feedback" : undefined}
+                onChange={(event) => setSecond(event.target.value)}
+              />
+            </div>
+          )}
         </div>
+        {operation === "percentage" && (
+          <p className="calculator-help" id="percentage-help">Find a percent of the amount.</p>
+        )}
 
         <button className="calculator-submit" type="submit" disabled={pending}>
           {pending ? "Calculating…" : "Calculate"}

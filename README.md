@@ -1,14 +1,15 @@
 # Sezzle calculator
 
-This calculator supports addition, subtraction, multiplication, and division. A React page calls a public Go API, which forwards each calculation to a separate Go service.
+This calculator supports addition, subtraction, multiplication, division, exponentiation, square root, and percentage. A React page calls a public Go API, which forwards each calculation to a separate Go service.
 
 ## Scope and stack
 
-- React, TypeScript, Vite, and plain CSS for a single page with two operands, an operation selector, and a Calculate button.
-- Go with `net/http` and `encoding/json` for addition, subtraction, multiplication, and division.
+- React, TypeScript, Vite, and plain CSS for a single page with one or two operands, an operation selector, and a Calculate button.
+- Go with `net/http`, `encoding/json`, and the standard `math` package.
 - Go `testing` and `httptest` for backend tests. Vitest, React Testing Library, and V8 coverage for the frontend.
+- A multi-stage Dockerfile and Docker Compose for running the site and both Go services together.
 
-Calculations are stateless. The app implements the four operations required by the assessment.
+Calculations are stateless.
 
 ## Architecture
 
@@ -49,11 +50,21 @@ The form uses visible labels, supports keyboard submission, announces the result
 
 The assessment requires a microservices backend. The API handles the browser contract and the calculator handles arithmetic.
 
-A single Go service would be sufficient for this project. The calculator has four stateless operations and no data to persist. Splitting it into two services adds a network request, a second process to run, and failure cases to test. Two services satisfy the assessment while keeping the split small.
+A single Go service would be sufficient for stateless arithmetic. Splitting the API contract and arithmetic into two services adds a network request and a second process, so each service has a narrow responsibility and can be tested independently.
 
 ## API contract
 
-`POST /api/calculate` accepts `Content-Type: application/json`. The required `operation` field accepts `add`, `subtract`, `multiply`, or `divide`. The required `a` and `b` fields are JSON numbers. Subtraction and division use the operands in the order supplied.
+`POST /api/calculate` accepts `Content-Type: application/json`. Every request includes an `operation` and a numeric `a`. Include a numeric `b` for binary operations and omit it for square root.
+
+| Operation | Result | Example operands |
+| --- | --- | --- |
+| `add` | `a + b` | `a=7, b=2` gives `9` |
+| `subtract` | `a − b` | `a=7, b=2` gives `5` |
+| `multiply` | `a × b` | `a=7, b=2` gives `14` |
+| `divide` | `a ÷ b` | `a=7, b=2` gives `3.5` |
+| `power` | `a` raised to `b` | `a=2, b=8` gives `256` |
+| `sqrt` | Nonnegative square root of `a` | `a=81` gives `9` |
+| `percentage` | `a` percent of `b` | `a=15, b=200` gives `30` |
 
 ```sh
 curl -i http://localhost:8080/api/calculate \
@@ -65,21 +76,32 @@ curl -i http://localhost:8080/api/calculate \
 {"result":3.5}
 ```
 
+```sh
+curl -i http://localhost:8080/api/calculate \
+  -H 'Content-Type: application/json' \
+  --data '{"operation":"sqrt","a":81}'
+```
+
+```json
+{"result":9}
+```
+
 Errors from the route use the shape `{"error":{"code":"division_by_zero","message":"Cannot divide by zero."}}`. The frontend uses the error code when it has specific feedback and shows a fallback message for transport or unexpected response errors.
 
 | Status | Response code | When it applies |
 | --- | --- | --- |
 | 200 | | Calculation succeeded |
-| 400 | `invalid_request` | Malformed JSON, extra JSON values, unknown or repeated fields, missing or null required fields, incorrectly typed fields, out-of-range operands, or a body over 4 KiB |
+| 400 | `invalid_request` | Malformed JSON, extra JSON values, unknown or repeated fields, missing or null required fields, a `b` field for square root, incorrectly typed fields, operands that overflow `float64`, or a body over 4 KiB |
 | 405 | `method_not_allowed` | The route received a non-POST method. Include `Allow: POST` |
 | 415 | `unsupported_media_type` | The request did not use JSON |
 | 422 | `unsupported_operation` | The request supplied an unknown operation |
 | 422 | `division_by_zero` | The divisor was zero, including negative zero |
+| 422 | `invalid_operation_domain` | Square root of a negative number, a negative base with a fractional exponent, or zero raised to a negative exponent |
 | 422 | `non_finite_result` | The operation produced a result outside the finite numeric range |
 | 502 | `calculator_unavailable` | The API could not reach the calculator service or got an unexpected response |
 | 504 | `calculator_timeout` | The calculator service did not respond before the API's timeout |
 
-The JSON decoder must distinguish missing or null operands from zero. The calculator uses Go `float64` and JavaScript numbers, so results have ordinary floating-point precision. This is a general-purpose calculator with no fixed rounding rule.
+The JSON decoder distinguishes missing or null operands from zero. The calculator uses Go `float64` and JavaScript numbers, so results have ordinary floating-point precision. Very small nonzero operands can round to zero. The calculator uses the convention `0⁰ = 1` and returns real numbers without a fixed rounding rule.
 
 ## Run locally
 
@@ -108,11 +130,23 @@ Open the Vite URL shown in the terminal. The public API listens on port `8080` b
 
 Set `API_ADDR` or `CALCULATOR_ADDR` to change a service's listen address. Set `CALCULATOR_SERVICE_URL` to the calculator's base URL if you move it. Vite proxies `/api` to `http://127.0.0.1:8080` by default. Set `VITE_API_TARGET` to use a different public API address in development. To serve the production build, serve `frontend/dist` and route `/api` to the public Go API on the same origin.
 
+## Run with Docker
+
+Use Docker with the Compose plugin. From the repository root, run:
+
+```sh
+docker compose up --build --detach --wait
+```
+
+Open `http://localhost:3000`. Nginx serves the production React build and forwards `/api` to the API container. The API and calculator communicate over the Compose network. The web port is the only published port. Set `WEB_PORT` if `3000` is in use.
+
+The same API is available at `http://localhost:3000/api/calculate`. Run `docker compose down` to stop the stack.
+
 ## Verification and coverage
 
 | Area | Cases |
 | --- | --- |
-| Go calculation | All four operations, zero and negative operands, decimals, division by zero, unsupported operations, and overflow |
+| Go calculation | All seven operations, zero and negative operands, decimals, division by zero, invalid real-number domains, unsupported operations, and overflow |
 | Go HTTP | A successful calculation, valid zero vs. missing or null, wrong JSON types, malformed requests, and status codes and bodies for API errors |
 | Service communication | The API forwards operands and operation, returns calculation errors, and handles an unavailable or slow calculator service |
 | React form | Valid input submits the right operands and operation, zero is accepted, blank or invalid input blocks submission, the pending state prevents repeat submission, and success or API errors are displayed |
@@ -132,11 +166,11 @@ npm run test -- --coverage
 npm run build
 ```
 
-Run the backend smoke check from the repository root with `bash scripts/smoke-backend.sh`. It uses `curl` and `jq`, builds and starts both services, then checks a successful calculation and a division-by-zero error through the public API. Set `SMOKE_API_PORT` or `SMOKE_CALCULATOR_PORT` if ports `18080` or `18081` are in use.
+Run `bash scripts/smoke-backend.sh` from the repository root to build and start both services and check arithmetic and error responses through the public API. It uses `curl` and `jq`. Set `SMOKE_API_PORT` or `SMOKE_CALCULATOR_PORT` if ports `18080` or `18081` are in use. To check an already running container stack, use `SMOKE_BASE_URL=http://localhost:3000 bash scripts/smoke-backend.sh`.
 
-Local verification used Go 1.27.5 and Node.js 24.24.0. The Go tests covered 84.7% of backend statements, including the two command packages in the total. The frontend tests covered 100% of calculator feature lines and 96.29% of branches.
+Local verification used Go 1.27.5 and Node.js 26.15.1. The Go tests covered 86.4% of backend statements, including the two command packages in the total. The frontend tests covered 100% of calculator feature lines and 97.29% of branches.
 
-[GitHub Actions](.github/workflows/ci.yml) runs on pull requests and pushes to `main`. The Go job checks formatting, runs the tests, and runs the smoke check. The frontend job installs the locked dependencies, runs the tests, and builds the app. Download the `go-coverage` and `frontend-coverage` artifacts from a successful workflow run for the full reports.
+[GitHub Actions](.github/workflows/ci.yml) runs on pull requests and pushes to `main`. It checks Go formatting, tests both layers, builds the frontend, and verifies the Docker stack through its published web port. Download the `go-coverage` and `frontend-coverage` artifacts from a successful run for the full reports.
 
 ## Codex and Claude Code
 

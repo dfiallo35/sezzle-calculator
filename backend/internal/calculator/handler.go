@@ -25,11 +25,15 @@ func handleCalculation(w http.ResponseWriter, r *http.Request) {
 
 	request, err := calcwire.DecodeRequest(http.MaxBytesReader(w, r.Body, calcwire.MaxBodyBytes))
 	if err != nil {
-		calcwire.WriteProblem(w, http.StatusBadRequest, "invalid_request", "Provide an operation and two numeric operands.")
+		calcwire.WriteProblem(w, http.StatusBadRequest, "invalid_request", "Provide an operation and the required numeric operands.")
 		return
 	}
 
-	result, err := Calculate(request.Operation, request.A, request.B)
+	var b float64
+	if request.B != nil {
+		b = *request.B
+	}
+	result, err := Calculate(request.Operation, request.A, b)
 	switch err {
 	case nil:
 		calcwire.WriteResult(w, result)
@@ -37,6 +41,8 @@ func handleCalculation(w http.ResponseWriter, r *http.Request) {
 		calcwire.WriteProblem(w, http.StatusUnprocessableEntity, "unsupported_operation", err.Error())
 	case ErrDivisionByZero:
 		calcwire.WriteProblem(w, http.StatusUnprocessableEntity, "division_by_zero", err.Error())
+	case ErrInvalidOperationDomain:
+		calcwire.WriteProblem(w, http.StatusUnprocessableEntity, calcwire.CodeInvalidOperationDomain, err.Error())
 	case ErrNonFiniteResult:
 		calcwire.WriteProblem(w, http.StatusUnprocessableEntity, "non_finite_result", err.Error())
 	default:

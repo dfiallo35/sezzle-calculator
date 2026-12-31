@@ -71,3 +71,21 @@ jobs:
           name: frontend-coverage
           path: frontend/coverage/
           if-no-files-found: error
+
+  docker:
+    name: Docker stack
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build and start the stack
+        run: docker compose up --build --detach --wait
+      - name: Check the frontend and proxied API
+        run: |
+          SMOKE_BASE_URL=http://127.0.0.1:3000 bash scripts/smoke-backend.sh
+          curl --fail --silent --show-error http://127.0.0.1:3000/ | grep '<title>Calculator</title>'
+      - name: Stop containers
+        if: always()
+        run: docker compose down

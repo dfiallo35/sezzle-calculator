@@ -10,10 +10,12 @@ import (
 
 const MaxBodyBytes = 4096
 
+const CodeInvalidOperationDomain = "invalid_operation_domain"
+
 type Request struct {
-	Operation string  `json:"operation"`
-	A         float64 `json:"a"`
-	B         float64 `json:"b"`
+	Operation string   `json:"operation"`
+	A         float64  `json:"a"`
+	B         *float64 `json:"b,omitempty"`
 }
 
 type Problem struct {
@@ -72,10 +74,17 @@ func DecodeRequest(reader io.Reader) (Request, error) {
 	if err := decoder.Decode(new(json.RawMessage)); err != io.EOF {
 		return Request{}, errors.New("expected exactly one JSON object")
 	}
-	if operation == nil || a == nil || b == nil {
-		return Request{}, errors.New("operation and both operands are required")
+	if operation == nil || a == nil {
+		return Request{}, errors.New("operation and first operand are required")
 	}
-	return Request{Operation: *operation, A: *a, B: *b}, nil
+	if *operation == "sqrt" {
+		if seen["b"] {
+			return Request{}, errors.New("square root takes one operand")
+		}
+	} else if b == nil {
+		return Request{}, errors.New("second operand is required")
+	}
+	return Request{Operation: *operation, A: *a, B: b}, nil
 }
 
 func WriteResult(w http.ResponseWriter, value float64) {
