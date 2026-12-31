@@ -1,0 +1,93 @@
+package calcwire
+
+import (
+	"encoding/json"
+	"errors"
+	"io"
+	"mime"
+	"net/http"
+)
+
+const MaxBodyBytes = 4096
+
+type Request struct {
+	Operation string  `json:"operation"`
+	A         float64 `json:"a"`
+	B         float64 `json:"b"`
+}
+
+type Problem struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+}
+
+type Response struct {
+	Result *float64 `json:"result,omitempty"`
+	Error  *Problem `json:"error,omitempty"`
+}
+
+func IsJSON(contentType string) bool {
+	mediaType, _, err := mime.ParseMediaType(contentType)
+	return err == nil && mediaType == "application/json"
+}
+
+func DecodeRequest(reader io.Reader) (Request, error) {
+	decoder := json.NewDecoder(reader)
+	first, err := decoder.Token()
+	if err != nil || first != json.Delim('{') {
+		return Request{}, errors.New("expected a JSON object")
+	}
+
+	var operation *string
+	var a, b *float64
+	seen := make(map[string]bool, 3)
+	for decoder.More() {
+		token, err := decoder.Token()
+		if err != nil {
+			return Request{}, err
+		}
+		key, ok := token.(string)
+		if !ok || seen[key] {
+			return Request{}, errors.New("invalid or repeated request field")
+		}
+		seen[key] = true
+
+		switch key {
+		case "operation":
+			err = decoder.Decode(&operation)
+		case "a":
+			err = decoder.Decode(&a)
+		case "b":
+			err = decoder.Decode(&b)
+		default:
+			return Request{}, errors.New("unknown request field")
+		}
+		if err != nil {
+			return Request{}, err
+		}
+	}
+	if _, err := decoder.Token(); err != nil {
+		return Request{}, err
+	}
+	if err := decoder.Decode(new(json.RawMessage)); err != io.EOF {
+		return Request{}, errors.New("expected exactly one JSON object")
+	}
+	if operation == nil || a == nil || b == nil {
+		return Request{}, errors.New("operation and both operands are required")
+	}
+	return Request{Operation: *operation, A: *a, B: *b}, nil
+}
+
+func WriteResult(w http.ResponseWriter, value float64) {
+	write(w, http.StatusOK, Response{Result: &value})
+}
+
+func WriteProblem(w http.ResponseWriter, status int, code, message string) {
+	write(w, status, Response{Error: &Problem{Code: code, Message: message}})
+}
+
+func write(w http.ResponseWriter, status int, response Response) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	json.NewEncoder(w).Encode(response)
+}
