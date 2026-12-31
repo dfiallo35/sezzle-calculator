@@ -1,0 +1,32 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "web": {
+      "root": "frontend",
+      "framework": "vite",
+      "installCommand": "npm ci"
+    },
+    "api": {
+      "root": "backend",
+      "runtime": "container",
+      "entrypoint": "Containerfile",
+      "bindings": [
+        {
+          "type": "service",
+          "service": "calculator",
+          "format": "url",
+          "env": "CALCULATOR_SERVICE_URL"
+        }
+      ]
+    },
+    "calculator": {
+      "root": "backend",
+      "runtime": "container",
+      "entrypoint": "Containerfile.calculator"
+    }
+  },
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": { "service": "api" } },
+    { "source": "/(.*)", "destination": { "service": "web" } }
+  ]
+}

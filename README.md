@@ -144,6 +144,12 @@ Open `http://localhost:3000`. Nginx serves the production React build and forwar
 
 The same API is available at `http://localhost:3000/api/calculate`. Run `docker compose down` to stop the stack.
 
+## Deploy on Vercel
+
+From the repository root, run `npx vercel@latest deploy`. The root `vercel.json` deploys the Vite frontend and two Go containers as Vercel Services. The `/api` rewrite sends browser requests to the public API, and Vercel supplies `CALCULATOR_SERVICE_URL` through a private service binding. [Vercel Services](https://vercel.com/docs/services) · [Service bindings](https://vercel.com/docs/services/bindings)
+
+To check a deployment you can access, set `SMOKE_BASE_URL` to its URL when running `bash scripts/smoke-backend.sh`. For an authenticated preview, use `vercel curl` to call the deployed endpoint. [Vercel CLI curl](https://vercel.com/docs/cli/curl)
+
 ## Verification and coverage
 
 | Area | Cases |

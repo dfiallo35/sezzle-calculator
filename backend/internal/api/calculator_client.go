@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net"
 	"net/http"
 	"net/url"
@@ -65,11 +66,13 @@ func (client *CalculatorClient) calculate(ctx context.Context, calculation calcw
 	request.Header.Set("Content-Type", "application/json")
 	response, err := client.http.Do(request)
 	if err != nil {
+		log.Printf("Calculator service request failed: %v", err)
 		return calcwire.Response{}, calculatorTransportError(err)
 	}
 	defer response.Body.Close()
 
 	if !calcwire.IsJSON(response.Header.Get("Content-Type")) {
+		log.Printf("Calculator service returned HTTP %d without JSON", response.StatusCode)
 		return calcwire.Response{}, errCalculatorUnavailable
 	}
 	data, err := io.ReadAll(io.LimitReader(response.Body, calcwire.MaxBodyBytes+1))
