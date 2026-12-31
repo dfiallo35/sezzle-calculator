@@ -1,0 +1,11 @@
+# AI prompt log
+
+English versions of the prompts used to interpret the assignment, draft the proposal, and prepare the repository.
+
+1. "Review the attached Sezzle project requirements and outline what I need to build and submit. What are the required deliverables and the optional features."
+2. "What is the required stack?"
+3. "Proceed with React, TypeScript, and Go. Review my existing backend architecture blueprint skill and established React architecture practices, then write a complete technical proposal in a new repository under [local workspace path]."
+4. "Add backend microservices to the proposal and document why the assessment requires them even though a single service would suffice for this small project."
+5. "Set up the project for Codex and Claude Code, and add my worktree-task skill for the full workflow."
+
+6. "Use Poteto mode to push the current changes and open a pull request."
