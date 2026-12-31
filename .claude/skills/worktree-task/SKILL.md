@@ -1,6 +1,6 @@
 ---
 name: worktree-task
-description: Carry a task from description through implementation, testing, and delivery in a dedicated Git worktree. Use when asked to work in a worktree or take a task through commit, pull request, and merge.
+description: Carry a task through implementation, testing, and delivery in a dedicated Git worktree. Use when asked to work in a worktree or take a task through commit, pull request, and merge. Start a fresh, independent review for each new PR.
 ---
 
 # Worktree task
@@ -32,20 +32,32 @@ Offer a local preview when a runnable change would benefit from user review. Use
 
 Review `git status` and the diff, stage only task files, and commit on the task branch. Reuse any landing instruction the user already gave. Otherwise present the verification results and ask how to land the change.
 
-- **PR, merge when green.** Push the task branch, open a PR against `main`, and follow the checks through merge.
-- **PR, leave open.** Push the task branch and return the PR link for review.
+- **PR, merge when green.** Push the task branch, open a PR against `main`, and complete the independent review and CI checks before merging.
+- **PR, leave open.** Push the task branch, open a PR against `main`, and return the PR link and independent review result.
 - **Fast-forward main.** Rebase on the current base, rerun checks if the base moved, and push with `git push origin HEAD:main` when authorized. Retry a rejected push by fetching, rebasing, and retesting. Use a normal fast-forward for local-only landing as well, and check the local main checkout for outstanding changes before updating it.
 - **Keep local.** Leave the branch and worktree ready for review.
 
 If no remote is configured, offer the local options. With GitHub, use connected tools or `gh`. Summarize what changed and what passed in the PR.
 
-## 4. Follow checks through landing
+## 4. Start an independent review after opening the PR
+
+As soon as GitHub returns the new PR, read its actual base and head commit SHAs. Start a new review subagent while CI runs. On Codex, spawn it with `fork_turns: "none"`. On other hosts, use fresh context with no inherited conversation. Use a reviewer that did not work on the implementation. If the host cannot start an isolated reviewer, report that the independent review is pending and leave the PR open.
+
+Give the reviewer the worktree path, PR link, base and head SHAs, and the original request or acceptance criteria. Point it to `AGENTS.md` and `README.md`. Use `git diff <base-sha>...<head-sha>` for the PR diff and `git show <head-sha>:<path>` for supporting files. Run local checks from a clean checkout of the supplied head. Keep the brief free of the implementation transcript, author rationale, and earlier findings. The reviewer can read the PR and CI status. Keep the assignment read-only for tracked files and GitHub. Return the verdict to the parent without posting it.
+
+Ask the reviewer to check the requested behavior, regressions, and whether the tests prove the change. For Go or React changes, use the project checks in `AGENTS.md`. Pay particular attention to the HTTP contract across both services, form validation and accessibility, and CI commands when those areas change. For docs and tooling, check the changed instructions and paths directly.
+
+Return the reviewed head SHA, checks run, and a verdict of **pass**, **pass with notes**, or **changes recommended**. Separate blocking behavior or correctness issues from optional polish. For each blocker, give the file and line, expected and actual behavior, evidence, a concrete fix, and the smallest regression check that would catch it. Put unrelated, pre-existing issues in a separate note. Report missing evidence and pending CI explicitly.
+
+Verify the findings against the PR head. Fix confirmed blockers within the task's scope, rerun the affected checks, and push the fixes. If the base or head changes before delivery, start a fresh review of the new PR diff. Leave the PR open with any unresolved blocker or missing review. Include the verdict and any remaining recommendations in the task summary. Posting a review, requesting changes on GitHub, and merging each require the corresponding user authorization.
+
+## 5. Follow checks through landing
 
 Use the repository's configured CI checks. Confirm the PR head matches the tested commit before accepting the results or merging. Fix failures on the task branch, rerun the relevant checks, push, and watch the new head. Leave the PR open if a required check stays red or the result cannot be verified. If CI is absent, disclose that and confirm the landing decision covers local verification alone.
 
 Use the merge method supported by the repository and verify the resulting PR state or base commit. Follow a deployment through completion when this repository configures one for the change.
 
-## 5. Clean up after landing
+## 6. Clean up after landing
 
 Fetch the destination and confirm the task branch is included with `git merge-base --is-ancestor`, or confirm the PR is merged for squash and rebase merges. Exit the worktree, then remove it with `git worktree remove` without forcing. If it has leftover changes, preserve them and report the path. Delete the task branch with `git branch -d`. If local Git cannot recognize a verified remote, squash, or rebase merge, use `git branch -D` only after confirming the landed work and checking that no commits were added to the task branch after landing. Remove the remote task branch only if the authorized landing workflow includes it.
 
