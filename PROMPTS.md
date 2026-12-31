@@ -1,6 +1,6 @@
 # AI prompt log
 
-English versions of the prompts used to interpret the assignment, draft the proposal, and prepare the repository.
+English versions of the prompts used to interpret the assignment, draft the proposal, and build the calculator.
 
 1. "Review the attached Sezzle project requirements and outline what I need to build and submit. What are the required deliverables and the optional features."
 2. "What is the required stack?"
@@ -9,3 +9,4 @@ English versions of the prompts used to interpret the assignment, draft the prop
 5. "Set up the project for Codex and Claude Code, and add my worktree-task skill for the full workflow."
 
 6. "Use Poteto mode to push the current changes and open a pull request."
+7. "Use worktree-task and Poteto mode to start implementing the proposal and set up a GitHub Actions CI workflow."

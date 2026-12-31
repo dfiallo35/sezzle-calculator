@@ -1,6 +1,6 @@
 # Sezzle calculator
 
-[README.md](README.md) is the implementation proposal and source for the API contract, local setup, and verification commands. During the proposal-only stage, check documentation and report which application checks are still pending.
+[README.md](README.md) describes the API contract, local setup, and verification commands.
 
 - Preserve the assessment's two Go services. The public API owns HTTP validation and the browser contract. The calculator service owns the arithmetic.
 - Keep the backend stateless and use Go's standard library. Keep the React calculator in its feature directory and call the public API through a relative `/api` path.
