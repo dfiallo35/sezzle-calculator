@@ -27,6 +27,47 @@ describe("Calculator", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Result 0");
   });
 
+  it("submits square root with one operand and restores the second draft for binary operations", async () => {
+    const user = userEvent.setup();
+    const fetch = vi.fn().mockResolvedValue(Response.json({ result: 9 }));
+    vi.stubGlobal("fetch", fetch);
+    render(<Calculator />);
+
+    const operation = screen.getByRole("combobox", { name: "Operation" });
+    await user.type(screen.getByRole("textbox", { name: "Second number" }), "invalid");
+    await user.selectOptions(operation, "sqrt");
+
+    expect(screen.getAllByRole("textbox")).toHaveLength(1);
+    await user.type(screen.getByRole("textbox", { name: "Number" }), "81{Enter}");
+    expect(fetch).toHaveBeenCalledWith("/api/calculate", expect.objectContaining({
+      body: '{"operation":"sqrt","a":81}',
+    }));
+    expect(await screen.findByText("9")).toBeInTheDocument();
+
+    await user.selectOptions(operation, "power");
+    expect(screen.getByRole("textbox", { name: "Base" })).toHaveValue("81");
+    expect(screen.getByRole("textbox", { name: "Exponent" })).toHaveValue("invalid");
+    expect(screen.getByRole("status")).not.toHaveTextContent("9");
+  });
+
+  it("identifies and submits the percent and amount", async () => {
+    const user = userEvent.setup();
+    const fetch = vi.fn().mockResolvedValue(Response.json({ result: 30 }));
+    vi.stubGlobal("fetch", fetch);
+    render(<Calculator />);
+
+    const operation = screen.getByRole("combobox", { name: "Operation" });
+    await user.selectOptions(operation, "percentage");
+    expect(operation).toHaveAccessibleDescription("Find a percent of the amount.");
+    await user.type(screen.getByRole("textbox", { name: "Percent" }), "15");
+    await user.type(screen.getByRole("textbox", { name: "Amount" }), "200{Enter}");
+
+    expect(fetch).toHaveBeenCalledWith("/api/calculate", expect.objectContaining({
+      body: '{"operation":"percentage","a":15,"b":200}',
+    }));
+    expect(await screen.findByText("30")).toBeInTheDocument();
+  });
+
   it.each([
     [" ", "2", "First", "Enter a valid first number."],
     ["1", "0x10", "Second", "Enter a valid second number."],

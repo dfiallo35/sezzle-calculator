@@ -6,9 +6,10 @@ import (
 )
 
 var (
-	ErrUnsupportedOperation = errors.New("Unsupported operation.")
-	ErrDivisionByZero       = errors.New("Cannot divide by zero.")
-	ErrNonFiniteResult      = errors.New("The result is outside the finite numeric range.")
+	ErrUnsupportedOperation   = errors.New("Unsupported operation.")
+	ErrDivisionByZero         = errors.New("Cannot divide by zero.")
+	ErrInvalidOperationDomain = errors.New("The operation is undefined for these operands.")
+	ErrNonFiniteResult        = errors.New("The result is outside the finite numeric range.")
 )
 
 func Calculate(operation string, a, b float64) (float64, error) {
@@ -25,6 +26,23 @@ func Calculate(operation string, a, b float64) (float64, error) {
 			return 0, ErrDivisionByZero
 		}
 		result = a / b
+	case "power":
+		if (a < 0 && b != math.Trunc(b)) || (a == 0 && b < 0) {
+			return 0, ErrInvalidOperationDomain
+		}
+		result = math.Pow(a, b)
+	case "sqrt":
+		if a < 0 {
+			return 0, ErrInvalidOperationDomain
+		}
+		result = math.Sqrt(a)
+	case "percentage":
+		// Scale the larger operand first to avoid underflow when the other operand is subnormal.
+		if math.Abs(a) >= math.Abs(b) {
+			result = (a / 100) * b
+		} else {
+			result = a * (b / 100)
+		}
 	default:
 		return 0, ErrUnsupportedOperation
 	}

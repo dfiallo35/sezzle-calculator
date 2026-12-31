@@ -89,7 +89,7 @@ func (client *CalculatorClient) calculate(ctx context.Context, calculation calcw
 		return *payload.Result, nil
 	case response.StatusCode == http.StatusUnprocessableEntity && payload.Error != nil && payload.Error.Message != "" && payload.Result == nil:
 		switch payload.Error.Code {
-		case "unsupported_operation", "division_by_zero", "non_finite_result":
+		case "unsupported_operation", "division_by_zero", calcwire.CodeInvalidOperationDomain, "non_finite_result":
 			return 0, calculationError(payload.Error.Code)
 		}
 	}

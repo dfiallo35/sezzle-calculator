@@ -69,6 +69,18 @@ body {
   gap: 0.875rem;
 }
 
+.calculator-help {
+  margin: 0.75rem 0 0;
+  color: #473d58;
+  font-size: 0.875rem;
+}
+
+@media (width > 36rem) {
+  .calculator-fields[data-arity="one"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .calculator-field {
   display: grid;
   min-inline-size: 0;

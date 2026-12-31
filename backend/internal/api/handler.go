@@ -27,7 +27,7 @@ func handleCalculation(w http.ResponseWriter, r *http.Request, client *Calculato
 
 	request, err := calcwire.DecodeRequest(http.MaxBytesReader(w, r.Body, calcwire.MaxBodyBytes))
 	if err != nil {
-		calcwire.WriteProblem(w, http.StatusBadRequest, "invalid_request", "Provide an operation and two numeric operands.")
+		calcwire.WriteProblem(w, http.StatusBadRequest, "invalid_request", "Provide an operation and the required numeric operands.")
 		return
 	}
 
@@ -39,6 +39,8 @@ func handleCalculation(w http.ResponseWriter, r *http.Request, client *Calculato
 		calcwire.WriteProblem(w, http.StatusUnprocessableEntity, "unsupported_operation", "Unsupported operation.")
 	case calculationError("division_by_zero"):
 		calcwire.WriteProblem(w, http.StatusUnprocessableEntity, "division_by_zero", "Cannot divide by zero.")
+	case calculationError(calcwire.CodeInvalidOperationDomain):
+		calcwire.WriteProblem(w, http.StatusUnprocessableEntity, calcwire.CodeInvalidOperationDomain, "The operation is undefined for these operands.")
 	case calculationError("non_finite_result"):
 		calcwire.WriteProblem(w, http.StatusUnprocessableEntity, "non_finite_result", "The result is outside the finite numeric range.")
 	case errCalculatorTimeout:

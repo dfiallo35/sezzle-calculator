@@ -30,6 +30,13 @@ func TestPublicAPIWithCalculatorService(t *testing.T) {
 		{"division by negative zero", `{"operation":"divide","a":7,"b":-0}`, http.StatusUnprocessableEntity, "division_by_zero"},
 		{"unknown operation", `{"operation":"square","a":7,"b":2}`, http.StatusUnprocessableEntity, "unsupported_operation"},
 		{"overflow", `{"operation":"multiply","a":1e300,"b":1e300}`, http.StatusUnprocessableEntity, "non_finite_result"},
+		{"exponentiation", `{"operation":"power","a":2,"b":5}`, http.StatusOK, `{"result":32}`},
+		{"square root", `{"operation":"sqrt","a":81}`, http.StatusOK, `{"result":9}`},
+		{"percentage", `{"operation":"percentage","a":15,"b":200}`, http.StatusOK, `{"result":30}`},
+		{"negative square root", `{"operation":"sqrt","a":-1}`, http.StatusUnprocessableEntity, "invalid_operation_domain"},
+		{"fractional power of negative number", `{"operation":"power","a":-8,"b":0.5}`, http.StatusUnprocessableEntity, "invalid_operation_domain"},
+		{"zero to a negative power", `{"operation":"power","a":0,"b":-1}`, http.StatusUnprocessableEntity, "invalid_operation_domain"},
+		{"power overflow", `{"operation":"power","a":10,"b":309}`, http.StatusUnprocessableEntity, "non_finite_result"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -63,6 +70,11 @@ func TestPublicAPIRejectsInvalidRequests(t *testing.T) {
 		{"missing operation", `{"a":1,"b":2}`},
 		{"null operation", `{"operation":null,"a":1,"b":2}`},
 		{"missing operand", `{"operation":"add","a":1}`},
+		{"missing exponent", `{"operation":"power","a":1}`},
+		{"missing percentage amount", `{"operation":"percentage","a":1}`},
+		{"square root with missing operand", `{"operation":"sqrt"}`},
+		{"square root with second operand", `{"operation":"sqrt","a":1,"b":0}`},
+		{"square root with null second operand", `{"operation":"sqrt","a":1,"b":null}`},
 		{"null operand", `{"operation":"add","a":null,"b":2}`},
 		{"wrong operation type", `{"operation":42,"a":1,"b":2}`},
 		{"wrong operand type", `{"operation":"add","a":"0","b":2}`},
