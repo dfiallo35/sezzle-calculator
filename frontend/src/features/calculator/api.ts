@@ -18,10 +18,11 @@ type Calculation = {
 );
 
 type CalculationResult =
-  | { ok: true; result: number }
+  | { ok: true; result: number | string }
   | { ok: false; message: string };
 
 const fallbackMessage = "Unable to calculate. Try again.";
+const scientificNotation = /^-?[1-9](\.[0-9]{1,11})?e[+-][1-9][0-9]*$/;
 const errorMessages = new Map([
   ["division_by_zero", "Cannot divide by zero."],
   ["non_finite_result", "The result is outside the supported range."],
@@ -51,6 +52,17 @@ export async function calculate(input: Calculation): Promise<CalculationResult> 
         Number.isFinite(body.result)
       ) {
         return { ok: true, result: body.result };
+      }
+
+      if (
+        response.ok &&
+        input.operation === "power" &&
+        !("result" in body) &&
+        "scientific_result" in body &&
+        typeof body.scientific_result === "string" &&
+        scientificNotation.test(body.scientific_result)
+      ) {
+        return { ok: true, result: body.scientific_result };
       }
 
       if (!response.ok && "error" in body) {

@@ -5,7 +5,7 @@ import "./calculator.css";
 type RequestState =
   | { status: "idle" }
   | { status: "pending" }
-  | { status: "success"; result: number }
+  | { status: "success"; result: number | string }
   | { status: "error"; message: string; field?: "first" | "second" };
 
 const decimal = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i;

@@ -12,3 +12,4 @@ English versions of the prompts used to interpret the assignment, draft the prop
 7. "Use worktree-task and Poteto mode to start implementing the proposal and set up a GitHub Actions CI workflow."
 8. "Update worktree-task to start a fresh reviewer with no implementation history when a PR opens. Adapt the useful parts of the Recruit Mono review skill to this project."
 9. "Check the calculator against the Sezzle assignment again and implement all optional items: exponentiation, square root, percentage, and Docker packaging for the frontend and backend."
+10. "Fix overflow for large powers such as 2 raised to 5000 and display the result in scientific notation."

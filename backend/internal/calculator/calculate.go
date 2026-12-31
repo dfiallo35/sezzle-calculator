@@ -12,6 +12,14 @@ var (
 	ErrNonFiniteResult        = errors.New("The result is outside the finite numeric range.")
 )
 
+func calculateForDisplay(operation string, a, b float64) (result float64, scientific string, err error) {
+	result, err = Calculate(operation, a, b)
+	if operation == "power" && (err == ErrNonFiniteResult || (err == nil && result == 0 && a != 0)) {
+		return 0, powerNotation(a, b), nil
+	}
+	return result, "", err
+}
+
 func Calculate(operation string, a, b float64) (float64, error) {
 	var result float64
 	switch operation {

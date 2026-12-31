@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"regexp"
 	"time"
 
 	"github.com/dfiallo35/sezzle-calculator/backend/internal/calcwire"
@@ -43,6 +44,7 @@ func NewCalculatorClient(baseURL string, timeout time.Duration) (*CalculatorClie
 var (
 	errCalculatorUnavailable = errors.New("calculator is unavailable")
 	errCalculatorTimeout     = errors.New("calculator timed out")
+	scientificNotation       = regexp.MustCompile(`^-?[1-9](\.[0-9]{1,11})?e[+-][1-9][0-9]*$`)
 )
 
 type calculationError string
@@ -51,49 +53,54 @@ func (err calculationError) Error() string {
 	return string(err)
 }
 
-func (client *CalculatorClient) calculate(ctx context.Context, calculation calcwire.Request) (float64, error) {
+func (client *CalculatorClient) calculate(ctx context.Context, calculation calcwire.Request) (calcwire.Response, error) {
 	body, err := json.Marshal(calculation)
 	if err != nil {
-		return 0, errCalculatorUnavailable
+		return calcwire.Response{}, errCalculatorUnavailable
 	}
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, client.endpoint, bytes.NewReader(body))
 	if err != nil {
-		return 0, errCalculatorUnavailable
+		return calcwire.Response{}, errCalculatorUnavailable
 	}
 	request.Header.Set("Content-Type", "application/json")
 	response, err := client.http.Do(request)
 	if err != nil {
-		return 0, calculatorTransportError(err)
+		return calcwire.Response{}, calculatorTransportError(err)
 	}
 	defer response.Body.Close()
 
 	if !calcwire.IsJSON(response.Header.Get("Content-Type")) {
-		return 0, errCalculatorUnavailable
+		return calcwire.Response{}, errCalculatorUnavailable
 	}
 	data, err := io.ReadAll(io.LimitReader(response.Body, calcwire.MaxBodyBytes+1))
 	if err != nil {
-		return 0, calculatorTransportError(err)
+		return calcwire.Response{}, calculatorTransportError(err)
 	}
 	if len(data) > calcwire.MaxBodyBytes {
-		return 0, errCalculatorUnavailable
+		return calcwire.Response{}, errCalculatorUnavailable
 	}
 
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields()
 	var payload calcwire.Response
 	if err := decoder.Decode(&payload); err != nil || decoder.Decode(new(json.RawMessage)) != io.EOF {
-		return 0, errCalculatorUnavailable
+		return calcwire.Response{}, errCalculatorUnavailable
 	}
 	switch {
-	case response.StatusCode == http.StatusOK && payload.Result != nil && payload.Error == nil:
-		return *payload.Result, nil
-	case response.StatusCode == http.StatusUnprocessableEntity && payload.Error != nil && payload.Error.Message != "" && payload.Result == nil:
+	case response.StatusCode == http.StatusOK && payload.Error == nil:
+		if payload.Result != nil && payload.ScientificResult == "" {
+			return payload, nil
+		}
+		if payload.Result == nil && calculation.Operation == "power" && scientificNotation.MatchString(payload.ScientificResult) {
+			return payload, nil
+		}
+	case response.StatusCode == http.StatusUnprocessableEntity && payload.Error != nil && payload.Error.Message != "" && payload.Result == nil && payload.ScientificResult == "":
 		switch payload.Error.Code {
 		case "unsupported_operation", "division_by_zero", calcwire.CodeInvalidOperationDomain, "non_finite_result":
-			return 0, calculationError(payload.Error.Code)
+			return calcwire.Response{}, calculationError(payload.Error.Code)
 		}
 	}
-	return 0, errCalculatorUnavailable
+	return calcwire.Response{}, errCalculatorUnavailable
 }
 
 func calculatorTransportError(err error) error {

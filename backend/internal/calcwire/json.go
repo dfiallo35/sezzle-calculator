@@ -24,8 +24,9 @@ type Problem struct {
 }
 
 type Response struct {
-	Result *float64 `json:"result,omitempty"`
-	Error  *Problem `json:"error,omitempty"`
+	Result           *float64 `json:"result,omitempty"`
+	ScientificResult string   `json:"scientific_result,omitempty"`
+	Error            *Problem `json:"error,omitempty"`
 }
 
 func IsJSON(contentType string) bool {
@@ -87,8 +88,8 @@ func DecodeRequest(reader io.Reader) (Request, error) {
 	return Request{Operation: *operation, A: *a, B: b}, nil
 }
 
-func WriteResult(w http.ResponseWriter, value float64) {
-	write(w, http.StatusOK, Response{Result: &value})
+func WriteResult(w http.ResponseWriter, result Response) {
+	write(w, http.StatusOK, result)
 }
 
 func WriteProblem(w http.ResponseWriter, status int, code, message string) {
