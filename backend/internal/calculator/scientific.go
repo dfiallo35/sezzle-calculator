@@ -36,7 +36,8 @@ func powerNotation(base, power float64) string {
 	}
 
 	if fraction != 0 {
-		log := fraction * math.Log10(math.Abs(base))
+		mantissa, binaryExponent := math.Frexp(math.Abs(base))
+		log := fraction * (math.Log10(mantissa) + float64(binaryExponent)*math.Log10(2))
 		decimalExponent := math.Floor(log)
 		coefficient.Mul(coefficient, big.NewFloat(math.Pow(10, log-decimalExponent)))
 		exponent.Add(exponent, big.NewInt(int64(decimalExponent)+normalizeDecimal(coefficient)))

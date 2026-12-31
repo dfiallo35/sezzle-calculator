@@ -41,6 +41,7 @@ func TestPublicAPIWithCalculatorService(t *testing.T) {
 		{"negative large power", `{"operation":"power","a":-10,"b":309}`, http.StatusOK, `{"scientific_result":"-1e+309"}`},
 		{"power underflow", `{"operation":"power","a":10,"b":-5000}`, http.StatusOK, `{"scientific_result":"1e-5000"}`},
 		{"fractional large power", `{"operation":"power","a":100,"b":200.5}`, http.StatusOK, `{"scientific_result":"1e+401"}`},
+		{"fractional power of a subnormal base", `{"operation":"power","a":5e-324,"b":1.002}`, http.StatusOK, `{"scientific_result":"1.11473651196e-324"}`},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
