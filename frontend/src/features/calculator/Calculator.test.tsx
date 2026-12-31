@@ -68,6 +68,23 @@ describe("Calculator", () => {
     expect(await screen.findByText("30")).toBeInTheDocument();
   });
 
+  it("displays a large power in scientific notation without converting it to a number", async () => {
+    const user = userEvent.setup();
+    const fetch = vi.fn().mockResolvedValue(Response.json({ scientific_result: "1.41246703214e+1505" }));
+    vi.stubGlobal("fetch", fetch);
+    render(<Calculator />);
+
+    await user.selectOptions(screen.getByRole("combobox", { name: "Operation" }), "power");
+    await user.type(screen.getByRole("textbox", { name: "Base" }), "2");
+    await user.type(screen.getByRole("textbox", { name: "Exponent" }), "5000{Enter}");
+
+    expect(fetch).toHaveBeenCalledWith("/api/calculate", expect.objectContaining({
+      body: '{"operation":"power","a":2,"b":5000}',
+    }));
+    expect(await screen.findByText("1.41246703214e+1505")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Result 1.41246703214e+1505");
+  });
+
   it.each([
     [" ", "2", "First", "Enter a valid first number."],
     ["1", "0x10", "Second", "Enter a valid second number."],

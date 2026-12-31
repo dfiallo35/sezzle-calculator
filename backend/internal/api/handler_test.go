@@ -36,7 +36,12 @@ func TestPublicAPIWithCalculatorService(t *testing.T) {
 		{"negative square root", `{"operation":"sqrt","a":-1}`, http.StatusUnprocessableEntity, "invalid_operation_domain"},
 		{"fractional power of negative number", `{"operation":"power","a":-8,"b":0.5}`, http.StatusUnprocessableEntity, "invalid_operation_domain"},
 		{"zero to a negative power", `{"operation":"power","a":0,"b":-1}`, http.StatusUnprocessableEntity, "invalid_operation_domain"},
-		{"power overflow", `{"operation":"power","a":10,"b":309}`, http.StatusUnprocessableEntity, "non_finite_result"},
+		{"power overflow", `{"operation":"power","a":10,"b":309}`, http.StatusOK, `{"scientific_result":"1e+309"}`},
+		{"large power", `{"operation":"power","a":2,"b":5000}`, http.StatusOK, `{"scientific_result":"1.41246703214e+1505"}`},
+		{"negative large power", `{"operation":"power","a":-10,"b":309}`, http.StatusOK, `{"scientific_result":"-1e+309"}`},
+		{"power underflow", `{"operation":"power","a":10,"b":-5000}`, http.StatusOK, `{"scientific_result":"1e-5000"}`},
+		{"fractional large power", `{"operation":"power","a":100,"b":200.5}`, http.StatusOK, `{"scientific_result":"1e+401"}`},
+		{"fractional power of a subnormal base", `{"operation":"power","a":5e-324,"b":1.002}`, http.StatusOK, `{"scientific_result":"1.11473651196e-324"}`},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -112,6 +117,8 @@ func TestPublicAPIHandlesUnexpectedCalculatorResponses(t *testing.T) {
 		{"missing result", "application/json", `{}`, http.StatusOK},
 		{"null result", "application/json", `{"result":null}`, http.StatusOK},
 		{"non-numeric result", "application/json", `{"result":"3"}`, http.StatusOK},
+		{"scientific result for wrong operation", "application/json", `{"scientific_result":"1e+5000"}`, http.StatusOK},
+		{"two results", "application/json", `{"result":3,"scientific_result":"1e+5000"}`, http.StatusOK},
 		{"out-of-range result", "application/json", `{"result":1e309}`, http.StatusOK},
 		{"multiple JSON values", "application/json", `{"result":3}{}`, http.StatusOK},
 		{"unexpected field", "application/json", `{"result":3,"other":true}`, http.StatusOK},

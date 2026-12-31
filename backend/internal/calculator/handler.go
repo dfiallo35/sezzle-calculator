@@ -33,10 +33,14 @@ func handleCalculation(w http.ResponseWriter, r *http.Request) {
 	if request.B != nil {
 		b = *request.B
 	}
-	result, err := Calculate(request.Operation, request.A, b)
+	result, scientific, err := calculateForDisplay(request.Operation, request.A, b)
 	switch err {
 	case nil:
-		calcwire.WriteResult(w, result)
+		if scientific != "" {
+			calcwire.WriteResult(w, calcwire.Response{ScientificResult: scientific})
+			return
+		}
+		calcwire.WriteResult(w, calcwire.Response{Result: &result})
 	case ErrUnsupportedOperation:
 		calcwire.WriteProblem(w, http.StatusUnprocessableEntity, "unsupported_operation", err.Error())
 	case ErrDivisionByZero:

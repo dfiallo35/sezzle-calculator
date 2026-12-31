@@ -74,6 +74,7 @@ expect_response() {
 
 expect_response '{"operation":"divide","a":7,"b":2}' 200 '. == {result: 3.5}'
 expect_response '{"operation":"power","a":2,"b":8}' 200 '. == {result: 256}'
+expect_response '{"operation":"power","a":2,"b":5000}' 200 '. == {scientific_result: "1.41246703214e+1505"}'
 expect_response '{"operation":"sqrt","a":81}' 200 '. == {result: 9}'
 expect_response '{"operation":"percentage","a":15,"b":200}' 200 '. == {result: 30}'
 expect_response '{"operation":"divide","a":7,"b":0}' 422 '.error.code == "division_by_zero"'

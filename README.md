@@ -86,6 +86,8 @@ curl -i http://localhost:8080/api/calculate \
 {"result":9}
 ```
 
+When a power overflows to infinity or underflows to zero, the response uses a string to retain its magnitude. For `{"operation":"power","a":2,"b":5000}`, the response is `{"scientific_result":"1.41246703214e+1505"}`. The coefficient has up to 12 significant digits. Finite results in the numeric range still use `result` as a JSON number.
+
 Errors from the route use the shape `{"error":{"code":"division_by_zero","message":"Cannot divide by zero."}}`. The frontend uses the error code when it has specific feedback and shows a fallback message for transport or unexpected response errors.
 
 | Status | Response code | When it applies |
@@ -168,7 +170,7 @@ npm run build
 
 Run `bash scripts/smoke-backend.sh` from the repository root to build and start both services and check arithmetic and error responses through the public API. It uses `curl` and `jq`. Set `SMOKE_API_PORT` or `SMOKE_CALCULATOR_PORT` if ports `18080` or `18081` are in use. To check an already running container stack, use `SMOKE_BASE_URL=http://localhost:3000 bash scripts/smoke-backend.sh`.
 
-Local verification used Go 1.27.5 and Node.js 26.15.1. The Go tests covered 86.4% of backend statements, including the two command packages in the total. The frontend tests covered 100% of calculator feature lines and 97.29% of branches.
+Local verification used Go 1.27.5 and Node.js 26.15.1. The Go tests covered 88.6% of backend statements, including the two command packages in the total. The frontend tests covered 100% of calculator feature lines and 97.56% of branches.
 
 [GitHub Actions](.github/workflows/ci.yml) runs on pull requests and pushes to `main`. It checks Go formatting, tests both layers, builds the frontend, and verifies the Docker stack through its published web port. Download the `go-coverage` and `frontend-coverage` artifacts from a successful run for the full reports.
 
