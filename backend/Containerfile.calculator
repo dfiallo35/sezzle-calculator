@@ -1,0 +1,12 @@
+FROM golang:1.26-alpine AS build
+WORKDIR /app
+COPY go.mod ./
+COPY cmd/calculator ./cmd/calculator
+COPY internal ./internal
+RUN CGO_ENABLED=0 go build -trimpath -o /calculator ./cmd/calculator
+
+FROM scratch
+COPY --from=build /calculator /calculator
+ENV CALCULATOR_ADDR=:80
+EXPOSE 80
+CMD ["/calculator"]
