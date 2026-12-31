@@ -91,7 +91,7 @@ Errors from the route use the shape `{"error":{"code":"division_by_zero","messag
 | Status | Response code | When it applies |
 | --- | --- | --- |
 | 200 | | Calculation succeeded |
-| 400 | `invalid_request` | Malformed JSON, extra JSON values, unknown or repeated fields, missing or null required fields, a `b` field for square root, incorrectly typed fields, out-of-range operands, or a body over 4 KiB |
+| 400 | `invalid_request` | Malformed JSON, extra JSON values, unknown or repeated fields, missing or null required fields, a `b` field for square root, incorrectly typed fields, operands that overflow `float64`, or a body over 4 KiB |
 | 405 | `method_not_allowed` | The route received a non-POST method. Include `Allow: POST` |
 | 415 | `unsupported_media_type` | The request did not use JSON |
 | 422 | `unsupported_operation` | The request supplied an unknown operation |
@@ -101,7 +101,7 @@ Errors from the route use the shape `{"error":{"code":"division_by_zero","messag
 | 502 | `calculator_unavailable` | The API could not reach the calculator service or got an unexpected response |
 | 504 | `calculator_timeout` | The calculator service did not respond before the API's timeout |
 
-The JSON decoder distinguishes missing or null operands from zero. The calculator uses Go `float64` and JavaScript numbers, so results have ordinary floating-point precision. The calculator uses the convention `0⁰ = 1` and returns real numbers without a fixed rounding rule.
+The JSON decoder distinguishes missing or null operands from zero. The calculator uses Go `float64` and JavaScript numbers, so results have ordinary floating-point precision. Very small nonzero operands can round to zero. The calculator uses the convention `0⁰ = 1` and returns real numbers without a fixed rounding rule.
 
 ## Run locally
 
